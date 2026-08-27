@@ -15,4 +15,3 @@ BlockWatch is a proposed on-chain intelligence platform designed to help cybercr
 - 🚨 Actionable investigation alerts
 - 🌐 BTC, ETH & TRON support planned
 
-> ⚠️ **Note:** The current web demo uses illustrative placeholder blockchain data. Live blockchain indexer integration is planned for future development.
