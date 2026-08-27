@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BlockWatch — SIH26183</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#080C14;
+    --panel:#0F1524;
+    --panel-2:#131C30;
+    --border:#212E47;
+    --border-bright:#324567;
+    --text:#E7ECF3;
+    --muted:#8894A8;
+    --muted-2:#5A6579;
+    --amber:#F0A339;
+    --cyan:#4FD1C5;
+    --red:#E5484D;
+    --green:#4ADE80;
+    --mono:'IBM Plex Mono', monospace;
+    --sans:'IBM Plex Sans', sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  body{
+    background-image:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(79,209,197,0.06), transparent),
+      radial-gradient(ellipse 700px 500px at 100% 10%, rgba(240,163,57,0.05), transparent);
+  }
+  a{color:inherit;}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 32px;}
+  ::selection{background:var(--cyan);color:#04110F;}
+
+  /* ambient network background */
+  #bgCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;}
+  body > *:not(#bgCanvas){position:relative;z-index:1;}
+
+  /* scroll-reveal */
+  .reveal{opacity:0;transform:translateY(26px);transition:opacity .7s cubic-bezier(.2,.7,.3,1),transform .7s cubic-bezier(.2,.7,.3,1);}
+  .reveal.in-view{opacity:1;transform:translateY(0);}
+
+  /* hero entrance */
+  @keyframes fadeUp{from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:translateY(0);}}
+
+  /* live security ticker */
+  .ticker-strip{overflow:hidden;border-bottom:1px solid var(--border);background:rgba(15,21,36,0.7);backdrop-filter:blur(6px);}
+  .ticker-track{display:flex;gap:36px;width:max-content;padding:9px 0;animation:tickerScroll 38s linear infinite;}
+  .ticker-strip:hover .ticker-track{animation-play-state:paused;}
+  .ticker-item{font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;align-items:center;gap:7px;white-space:nowrap;letter-spacing:0.02em;}
+  .ticker-item .tdot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+  .ticker-item.flag .tdot{background:var(--red);box-shadow:0 0 5px var(--red);}
+  .ticker-item.clear .tdot{background:var(--green);box-shadow:0 0 5px var(--green);}
+  .ticker-item.watch .tdot{background:var(--amber);box-shadow:0 0 5px var(--amber);}
+  .ticker-item .addr{color:var(--text);}
+  @keyframes tickerScroll{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+  @media(prefers-reduced-motion:reduce){.ticker-track{animation:none;}}
+
+  /* scanline texture on panels */
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:3px;
+    position:relative;
+  }
+
+  /* ---------- topbar ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:50;
+    background:rgba(8,12,20,0.88);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+  }
+  .topbar-inner{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:16px 32px;max-width:1180px;margin:0 auto;
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-weight:600;font-size:16px;letter-spacing:0.01em;}
+  .brand .dot{width:8px;height:8px;background:var(--cyan);border-radius:50%;box-shadow:0 0 8px var(--cyan);animation:pulse 2s infinite;margin-left:2px;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+  .brand .slash{color:var(--muted-2);}
+  .logo-icon{width:26px;height:26px;flex-shrink:0;}
+  .logo-icon-lg{width:64px;height:64px;flex-shrink:0;}
+  .logo-icon .hex, .logo-icon-lg .hex{filter:drop-shadow(0 0 6px rgba(79,209,197,0.35));}
+  .hero-brand{display:flex;align-items:center;gap:16px;margin-bottom:30px;animation:fadeUp .7s ease both;}
+  .hero-brand .wordmark{font-family:var(--mono);font-size:22px;font-weight:700;letter-spacing:0.01em;}
+  .hero-brand .wordmark .sub{display:block;font-size:10.5px;color:var(--muted-2);font-weight:400;letter-spacing:0.14em;margin-top:2px;}
+  nav{display:flex;gap:28px;font-family:var(--mono);font-size:12.5px;color:var(--muted);}
+  nav a{text-decoration:none;transition:color .15s;letter-spacing:0.03em;}
+  nav a:hover{color:var(--cyan);}
+  .status-chip{
+    display:flex;align-items:center;gap:8px;
+    font-family:var(--mono);font-size:11px;color:var(--green);
+    border:1px solid rgba(74,222,128,0.3);background:rgba(74,222,128,0.06);
+    padding:5px 10px;border-radius:20px;letter-spacing:0.04em;
+  }
+  .status-chip .dot2{width:6px;height:6px;background:var(--green);border-radius:50%;}
+  @media(max-width:860px){nav{display:none;}}
+
+  /* ---------- hero ---------- */
+  .hero{padding:88px 0 60px;}
+  .case-tag{
+    display:inline-flex;align-items:center;gap:10px;
+    font-family:var(--mono);font-size:12px;color:var(--amber);
+    border:1px solid rgba(240,163,57,0.35);background:rgba(240,163,57,0.07);
+    padding:6px 12px;border-radius:2px;letter-spacing:0.06em;margin-bottom:28px;
+  }
+  .case-tag b{color:var(--amber);}
+  h1.headline{
+    font-family:var(--mono);
+    font-size:56px;font-weight:600;
+    line-height:1.08;letter-spacing:-0.01em;
+    max-width:820px;
+    margin-bottom:22px;
+    animation:fadeUp .7s .08s ease both;
+  }
+  h1.headline .accent{color:var(--cyan);}
+  .headline .strike{color:var(--muted-2);text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px;}
+  .subhead{
+    font-size:18px;color:var(--muted);max-width:620px;margin-bottom:36px;font-weight:400;
+    animation:fadeUp .7s .16s ease both;
+  }
+  .hero-ctas{display:flex;gap:14px;flex-wrap:wrap;align-items:center;animation:fadeUp .7s .24s ease both;}
+  .btn{
+    font-family:var(--mono);font-size:13px;letter-spacing:0.03em;
+    padding:13px 22px;border-radius:2px;cursor:pointer;text-decoration:none;
+    display:inline-flex;align-items:center;gap:8px;
+    border:1px solid transparent;transition:all .15s;
+  }
+  .btn-primary{background:var(--cyan);color:#04110F;font-weight:600;position:relative;overflow:hidden;}
+  .btn-primary:hover{background:#6be0d5;box-shadow:0 0 22px rgba(79,209,197,0.35);}
+  .btn-ghost{border-color:var(--border-bright);color:var(--text);}
+  .btn-ghost:hover{border-color:var(--cyan);color:var(--cyan);}
+
+  .hero-meta{
+    display:grid;grid-template-columns:repeat(4,1fr);
+    gap:1px;background:var(--border);
+    margin-top:64px;border:1px solid var(--border);border-radius:3px;overflow:hidden;
+    animation:fadeUp .7s .32s ease both;
+  }
+  .hero-meta div{background:var(--panel);padding:18px 20px;}
+  .hero-meta .k{font-family:var(--mono);font-size:11px;color:var(--muted-2);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:6px;}
+  .hero-meta .v{font-family:var(--mono);font-size:20px;color:var(--text);font-weight:600;}
+  @media(max-width:760px){.hero-meta{grid-template-columns:repeat(2,1fr);} h1.headline{font-size:38px;}}
+
+  /* ---------- section shell ---------- */
+  section{padding:76px 0;border-top:1px solid var(--border);}
+  .eyebrow{
+    font-family:var(--mono);font-size:12px;color:var(--cyan);letter-spacing:0.1em;
+    text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:10px;
+  }
+  .eyebrow::before{content:'';width:18px;height:1px;background:var(--cyan);}
+  h2.section-title{font-family:var(--mono);font-size:30px;font-weight:600;margin-bottom:14px;letter-spacing:-0.01em;}
+  .section-desc{color:var(--muted);max-width:600px;font-size:15.5px;margin-bottom:44px;}
+
+  /* ---------- problem panel ---------- */
+  .problem-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:1px;background:var(--border);border:1px solid var(--border);border-radius:3px;overflow:hidden;}
+  .problem-grid > div{background:var(--panel);padding:32px;}
+  .problem-grid h3{font-family:var(--mono);font-size:13px;color:var(--red);letter-spacing:0.04em;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+  .problem-grid h3.ok{color:var(--green);}
+  .problem-grid ul{list-style:none;}
+  .problem-grid li{padding:10px 0;border-bottom:1px solid var(--border);color:var(--muted);font-size:14.5px;display:flex;gap:10px;}
+  .problem-grid li:last-child{border-bottom:none;}
+  .problem-grid li::before{content:'—';color:var(--muted-2);flex-shrink:0;}
+  @media(max-width:760px){.problem-grid{grid-template-columns:1fr;}}
+
+  /* ---------- demo ---------- */
+  .demo-panel{padding:0;overflow:hidden;}
+  .demo-header{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 22px;border-bottom:1px solid var(--border);background:var(--panel-2);
+  }
+  .demo-header .lbl{font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:0.04em;}
+  .traffic{display:flex;gap:6px;}
+  .traffic span{width:9px;height:9px;border-radius:50%;background:var(--border-bright);}
+  .demo-body{padding:32px;}
+  .input-row{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;}
+  #walletInput{
+    flex:1;min-width:240px;
+    background:#060A11;border:1px solid var(--border-bright);color:var(--text);
+    font-family:var(--mono);font-size:14px;padding:14px 16px;border-radius:2px;
+    outline:none;
+  }
+  #walletInput:focus{border-color:var(--cyan);}
+  #walletInput::placeholder{color:var(--muted-2);}
+  .btn-trace{
+    background:var(--cyan);color:#04110F;font-family:var(--mono);font-weight:600;font-size:13px;
+    border:none;padding:0 26px;border-radius:2px;cursor:pointer;letter-spacing:0.03em;
+  }
+  .btn-trace:hover{background:#6be0d5;}
+  .btn-trace:disabled{opacity:0.5;cursor:wait;}
+  .sample-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+  .sample-row span.lbl2{font-family:var(--mono);font-size:11px;color:var(--muted-2);align-self:center;margin-right:2px;}
+  .sample-btn{
+    font-family:var(--mono);font-size:11.5px;color:var(--muted);
+    background:var(--panel-2);border:1px solid var(--border);padding:7px 11px;border-radius:20px;
+    cursor:pointer;transition:all .15s;
+  }
+  .sample-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+
+  .result-area{margin-top:28px;min-height:20px;}
+  .empty-state{
+    text-align:center;padding:50px 20px;color:var(--muted-2);font-family:var(--mono);font-size:12.5px;
+    border:1px dashed var(--border-bright);border-radius:3px;letter-spacing:0.03em;
+  }
+
+  /* AI-style scan console */
+  .scan-console{
+    display:flex;gap:22px;align-items:center;
+    background:#060A11;border:1px solid var(--border-bright);border-radius:3px;
+    padding:24px;animation:fadein .3s ease;
+  }
+  .radar{
+    width:68px;height:68px;border-radius:50%;position:relative;flex-shrink:0;
+    border:1px solid var(--border-bright);
+    background:radial-gradient(circle at center, rgba(79,209,197,0.10), transparent 72%);
+    overflow:hidden;
+  }
+  .radar::before{
+    content:'';position:absolute;inset:0;border-radius:50%;
+    background:conic-gradient(from 0deg, rgba(79,209,197,0.75), transparent 42%);
+    animation:radarSpin 2.2s linear infinite;
+  }
+  .radar::after{
+    content:'';position:absolute;inset:9px;border-radius:50%;
+    border:1px solid rgba(79,209,197,0.25);
+  }
+  @keyframes radarSpin{to{transform:rotate(360deg);}}
+  .radar .ring{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(79,209,197,0.15);animation:ringPulse 2.6s ease-out infinite;}
+  @keyframes ringPulse{0%{transform:scale(0.5);opacity:0.8;}100%{transform:scale(1.25);opacity:0;}}
+  .radar .ping{position:absolute;width:5px;height:5px;background:var(--amber);border-radius:50%;top:22%;left:62%;box-shadow:0 0 7px var(--amber);animation:ping 2.4s ease-in-out infinite;}
+  @keyframes ping{0%,100%{opacity:0.25;transform:scale(0.7);}50%{opacity:1;transform:scale(1.3);}}
+
+  .log-lines{font-family:var(--mono);font-size:12.5px;line-height:1.9;flex:1;min-width:0;}
+  .log-line{opacity:0;color:var(--muted);animation:logIn .35s ease forwards;display:flex;gap:8px;}
+  .log-line .tag{color:var(--cyan);flex-shrink:0;}
+  .log-line.done{color:var(--text);}
+  .log-line.done .tag{color:var(--green);}
+  @keyframes logIn{from{opacity:0;transform:translateX(-4px);}to{opacity:1;transform:translateX(0);}}
+  .log-line .type-cursor{display:inline-block;width:6px;height:12px;background:var(--cyan);margin-left:2px;animation:blink .8s step-end infinite;vertical-align:middle;}
+  @keyframes blink{50%{opacity:0;}}
+
+  .result-card{border:1px solid var(--border);border-radius:3px;overflow:hidden;animation:fadein .4s ease;}
+  @keyframes fadein{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+  .result-top{
+    display:flex;justify-content:space-between;align-items:flex-start;
+    padding:20px 22px;background:var(--panel-2);border-bottom:1px solid var(--border);flex-wrap:wrap;gap:14px;
+  }
+  .stamp{
+    font-family:var(--mono);font-weight:700;font-size:13px;letter-spacing:0.08em;
+    padding:6px 14px;border-radius:2px;border:2px solid;transform:rotate(-2deg);
+  }
+  .stamp.match{color:var(--red);border-color:var(--red);background:rgba(229,72,77,0.08);}
+  .stamp.clear{color:var(--green);border-color:var(--green);background:rgba(74,222,128,0.08);}
+  .risk-score{text-align:right;}
+  .risk-score .num{font-family:var(--mono);font-size:32px;font-weight:700;line-height:1;}
+  .risk-score .num.high{color:var(--red);}
+  .risk-score .num.low{color:var(--green);}
+  .risk-score .lbl3{font-family:var(--mono);font-size:10.5px;color:var(--muted-2);letter-spacing:0.08em;text-transform:uppercase;}
+
+  .trace-graph{padding:24px 22px 6px;}
+  .trace-path{display:flex;align-items:center;overflow-x:auto;padding-bottom:16px;gap:0;}
+  .node{
+    flex-shrink:0;text-align:center;font-family:var(--mono);
+  }
+  .node .box{
+    width:110px;padding:12px 8px;border:1px solid var(--border-bright);border-radius:3px;background:#0B1220;
+  }
+  .node .box.flagged{border-color:var(--red);background:rgba(229,72,77,0.08);}
+  .node .box.origin{border-color:var(--cyan);background:rgba(79,209,197,0.08);}
+  .node .icon{font-size:16px;margin-bottom:4px;}
+  .node .name{font-size:10.5px;color:var(--text);font-weight:600;}
+  .node .sub{font-size:9px;color:var(--muted-2);margin-top:2px;}
+  .connector{flex-shrink:0;width:34px;height:1px;background:var(--border-bright);position:relative;margin:0 2px;align-self:center;margin-top:-14px;}
+  .connector::after{content:'▸';position:absolute;right:-6px;top:-8px;color:var(--muted-2);font-size:10px;}
+
+  .result-details{padding:20px 22px 24px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px;}
+  .detail-item .k2{font-family:var(--mono);font-size:10.5px;color:var(--muted-2);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:5px;}
+  .detail-item .v2{font-size:14px;color:var(--text);font-weight:500;}
+  .detail-item .v2.mono{font-family:var(--mono);}
+  @media(max-width:640px){.result-details{grid-template-columns:1fr 1fr;}}
+
+  .wallet-stats{
+    display:grid;grid-template-columns:repeat(6,1fr);gap:1px;
+    background:var(--border);border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+  }
+  .wallet-stats .stat{background:var(--panel);padding:16px 14px;}
+  .wallet-stats .stat .k3{font-family:var(--mono);font-size:9.5px;color:var(--muted-2);letter-spacing:0.05em;text-transform:uppercase;margin-bottom:6px;}
+  .wallet-stats .stat .v3{font-family:var(--mono);font-size:16px;font-weight:600;color:var(--text);}
+  .wallet-stats .stat .v3.up{color:var(--green);}
+  .wallet-stats .stat .v3.down{color:var(--red);}
+  @media(max-width:860px){.wallet-stats{grid-template-columns:repeat(3,1fr);}}
+  @media(max-width:480px){.wallet-stats{grid-template-columns:repeat(2,1fr);}}
+
+  .risk-factors{padding:18px 22px 4px;}
+  .risk-factors .k2{font-family:var(--mono);font-size:10.5px;color:var(--muted-2);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:10px;}
+  .factor-tags{display:flex;flex-wrap:wrap;gap:8px;}
+  .factor-tag{
+    font-family:var(--mono);font-size:11px;padding:6px 11px;border-radius:20px;
+    border:1px solid var(--border-bright);color:var(--muted);
+  }
+  .factor-tag.warn{border-color:rgba(229,72,77,0.4);color:var(--red);background:rgba(229,72,77,0.06);}
+  .factor-tag.ok{border-color:rgba(74,222,128,0.4);color:var(--green);background:rgba(74,222,128,0.06);}
+
+  .action-bar{
+    padding:14px 22px;background:var(--panel-2);border-top:1px solid var(--border);
+    display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;
+  }
+  .action-bar .note{font-family:var(--mono);font-size:11px;color:var(--muted-2);}
+  .disclaimer{font-family:var(--mono);font-size:11px;color:var(--muted-2);margin-top:16px;line-height:1.6;}
+
+  /* ---------- pipeline ---------- */
+  .pipeline{display:flex;flex-direction:column;gap:0;}
+  .pl-step{
+    display:grid;grid-template-columns:70px 1fr;gap:24px;padding:26px 0;border-bottom:1px solid var(--border);
+  }
+  .pl-step:last-child{border-bottom:none;}
+  .pl-num{font-family:var(--mono);font-size:26px;color:var(--border-bright);font-weight:600;}
+  .pl-step:hover .pl-num{color:var(--cyan);transition:color .2s;}
+  .pl-title{font-family:var(--mono);font-size:16px;font-weight:600;margin-bottom:8px;}
+  .pl-desc{color:var(--muted);font-size:14.5px;max-width:640px;}
+
+  /* ---------- architecture ---------- */
+  .arch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border:1px solid var(--border);border-radius:3px;overflow:hidden;}
+  .arch-card{background:var(--panel);padding:26px;transition:background .2s;}
+  .arch-card:hover{background:var(--panel-2);}
+  .arch-card .tag{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:10px;}
+  .arch-card h4{font-size:15.5px;font-weight:600;margin-bottom:10px;}
+  .arch-card p{color:var(--muted);font-size:13.5px;}
+  @media(max-width:860px){.arch-grid{grid-template-columns:1fr;}}
+
+  /* ---------- impact ---------- */
+  .impact-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border:1px solid var(--border);border-radius:3px;overflow:hidden;}
+  .impact-card{background:var(--panel);padding:28px 22px;transition:background .2s;}
+  .impact-card:hover{background:var(--panel-2);}
+  .impact-card .big{font-family:var(--mono);font-size:34px;font-weight:700;color:var(--cyan);}
+  .impact-card .lbl4{font-size:13px;color:var(--muted);margin-top:8px;}
+  .impact-card .proj{font-family:var(--mono);font-size:9.5px;color:var(--muted-2);letter-spacing:0.05em;margin-top:10px;text-transform:uppercase;}
+  @media(max-width:860px){.impact-grid{grid-template-columns:1fr 1fr;}}
+
+  footer{border-top:1px solid var(--border);padding:44px 0 36px;}
+  .footer-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;}
+  .footer-row .brand{font-size:14px;}
+  .footer-links{display:flex;gap:22px;font-family:var(--mono);font-size:12px;color:var(--muted);}
+  .footer-links a{text-decoration:none;}
+  .footer-links a:hover{color:var(--cyan);}
+  .footer-fine{font-family:var(--mono);font-size:11px;color:var(--muted-2);margin-top:24px;}
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="logoMark" viewBox="0 0 40 40">
+      <path class="hex" d="M20,3 L34.5,11.5 L34.5,28.5 L20,37 L5.5,28.5 L5.5,11.5 Z" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M10.5,20 Q20,12.5 29.5,20 Q20,27.5 10.5,20 Z" fill="none" stroke="var(--cyan)" stroke-width="1.7" stroke-linejoin="round"/>
+      <circle cx="20" cy="20" r="3.4" fill="var(--cyan)"/>
+      <circle cx="32.5" cy="8" r="2.6" fill="var(--amber)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><svg class="logo-icon"><use href="#logoMark"/></svg>BlockWatch <span class="dot"></span></div>
+    <nav>
+      <a href="#problem">Problem</a>
+      <a href="#demo">Live Checker</a>
+      <a href="#pipeline">Pipeline</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#impact">Impact</a>
+    </nav>
+    <div class="status-chip"><span class="dot2"></span>SYSTEM ONLINE</div>
+  </div>
+</div>
+
+<div class="ticker-strip">
+  <div class="ticker-track" id="tickerTrack"></div>
+</div>
+
+<div class="wrap hero">
+  <div class="hero-brand">
+    <svg class="logo-icon-lg"><use href="#logoMark"/></svg>
+    <div class="wordmark">BlockWatch<span class="sub">ON-CHAIN INTELLIGENCE FOR CYBERCRIME INVESTIGATORS</span></div>
+  </div>
+  <h1 class="headline">From reported wallet to<br>flagged exchange — <span class="accent">in minutes</span>,<br><span class="strike">not weeks</span>.</h1>
+  <p class="subhead">BlockWatch automatically traces victim-reported cryptocurrency wallet addresses across on-chain hops and identifies the Virtual Asset Service Provider (exchange) where the funds were likely cashed out — turning a manual, multi-day forensic task into a real-time lead for investigators.</p>
+  <div class="hero-ctas">
+    <a href="#demo" class="btn btn-primary">Run the live trace →</a>
+    <a href="#pipeline" class="btn btn-ghost">See how it works</a>
+  </div>
+
+  <div class="hero-meta">
+    <div><div class="k">Avg. manual trace time</div><div class="v" style="color:var(--red)">4–10 days</div></div>
+    <div><div class="k">Target trace time</div><div class="v" style="color:var(--green)">&lt; 3 min</div></div>
+    <div><div class="k">Chains covered (target)</div><div class="v">BTC · ETH · TRON</div></div>
+    <div><div class="k">Reports filed on NCRP*</div><div class="v">1M+ / yr</div></div>
+  </div>
+</div>
+
+<section id="problem">
+  <div class="wrap">
+    <div class="eyebrow">The Gap</div>
+    <h2 class="section-title">Victims report fast. Investigation moves slow.</h2>
+    <p class="section-desc">Every hour between a fraud report and identifying the receiving exchange is an hour the funds have to move further from recovery. Today, that identification step is almost entirely manual.</p>
+
+    <div class="problem-grid reveal">
+      <div>
+        <h3>⛔ Today</h3>
+        <ul>
+          <li>Investigator manually pastes wallet address into 2–3 different block explorers</li>
+          <li>Cross-chain hops (mixers, bridges, peel chains) are traced by hand, if at all</li>
+          <li>No standing link between an address cluster and a specific exchange's KYC desk</li>
+          <li>Every officer effectively re-does the same lookups for similar cases</li>
+          <li>By the time a freeze request reaches the exchange, funds have often moved on</li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="ok">✓ With BlockWatch</h3>
+        <ul>
+          <li>Single input: the wallet address from the victim's complaint (I4C/NCRP)</li>
+          <li>Automated graph traversal follows hops, clusters, and known mixer patterns</li>
+          <li>Address clusters matched against a maintained VASP deposit-address database</li>
+          <li>Confidence-scored result with jurisdiction and recommended next action</li>
+          <li>Same case pattern is instantly reusable across every officer, every state</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <div class="eyebrow">Live Checker</div>
+    <h2 class="section-title">Check a wallet</h2>
+    <p class="section-desc">Paste a wallet address to pull its on-chain profile — balance, transaction history, and exchange match — in one query.</p>
+
+    <div class="panel demo-panel reveal">
+      <div class="demo-header">
+        <span class="lbl">investigator_console.trace()</span>
+        <div class="traffic"><span></span><span></span><span></span></div>
+      </div>
+      <div class="demo-body">
+        <div class="input-row">
+          <input type="text" id="walletInput" placeholder="Paste suspect wallet address, e.g. 0x8f3a…c91d" />
+          <button class="btn-trace" id="traceBtn" onclick="runTrace()">TRACE →</button>
+        </div>
+        <div class="sample-row">
+          <span class="lbl2">Try sample:</span>
+          <button class="sample-btn" onclick="fillSample(0)">bc1q…7fk2 (BTC — flagged)</button>
+          <button class="sample-btn" onclick="fillSample(1)">0x8f3a…c91d (ETH — flagged)</button>
+          <button class="sample-btn" onclick="fillSample(2)">TXn9…q4Lm (TRON — clean)</button>
+          <button class="sample-btn" onclick="fillSample(3)">bc1q…m3zx (BTC — high volume)</button>
+          <button class="sample-btn" onclick="fillSample(4)">0x2c7d…a91f (ETH — mixer)</button>
+          <button class="sample-btn" onclick="fillSample(5)">TResK…8pXw (TRON — new wallet)</button>
+        </div>
+        <div class="result-area" id="resultArea">
+          <div class="empty-state">NO CHECK RUN YET — enter a wallet address or select a sample above</div>
+        </div>
+      </div>
+    </div>
+    <p class="disclaimer">* Addresses, balances, and exchange names shown are illustrative placeholders pending live blockchain indexer integration.</p>
+  </div>
+</section>
+
+<section id="pipeline">
+  <div class="wrap">
+    <div class="eyebrow">How It Works</div>
+    <h2 class="section-title">Five stages, one pipeline</h2>
+    <p class="section-desc">The system is a sequential pipeline — each stage narrows the search space until a single VASP match (or a clean result) comes out the other end.</p>
+
+    <div class="pipeline reveal">
+      <div class="pl-step">
+        <div class="pl-num">01</div>
+        <div>
+          <div class="pl-title">Report ingestion</div>
+          <div class="pl-desc">Suspect wallet address is pulled from a victim complaint (manually entered, or via NCRP/I4C API integration) along with the reported fraud category and timestamp.</div>
+        </div>
+      </div>
+      <div class="pl-step">
+        <div class="pl-num">02</div>
+        <div>
+          <div class="pl-title">On-chain graph traversal</div>
+          <div class="pl-desc">The engine walks outgoing transactions from the reported address across hops, applying common-ownership heuristics (co-spend clustering, change-address detection, peel-chain patterns) to follow funds even through simple obfuscation.</div>
+        </div>
+      </div>
+      <div class="pl-step">
+        <div class="pl-num">03</div>
+        <div>
+          <div class="pl-title">VASP cluster matching</div>
+          <div class="pl-desc">Terminal addresses in the traversal are matched against a maintained database of known exchange deposit-address clusters, built from public attribution data, prior case evidence, and exchange-published hot wallet ranges.</div>
+        </div>
+      </div>
+      <div class="pl-step">
+        <div class="pl-num">04</div>
+        <div>
+          <div class="pl-title">Confidence scoring</div>
+          <div class="pl-desc">Each candidate match is scored on hop distance, cluster confidence, and mixer/bridge exposure along the path, producing a single risk/confidence number an investigator can act on without needing to read a raw graph.</div>
+        </div>
+      </div>
+      <div class="pl-step">
+        <div class="pl-num">05</div>
+        <div>
+          <div class="pl-title">Actionable alert</div>
+          <div class="pl-desc">A structured result — VASP name, jurisdiction, deposit address, confidence score — is generated, ready to attach to a freeze request or law-enforcement request (LER) to the exchange's compliance desk.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="architecture">
+  <div class="wrap">
+    <div class="eyebrow">Architecture</div>
+    <h2 class="section-title">Under the hood</h2>
+    <p class="section-desc">A proposed stack — chosen for hackathon feasibility with a credible path to production hardening.</p>
+
+    <div class="arch-grid reveal">
+      <div class="arch-card">
+        <div class="tag">Data layer</div>
+        <h4>On-chain indexing</h4>
+        <p>Full-node / public RPC access for BTC, ETH, and TRON; open datasets (GraphSense, public attribution tags) to bootstrap the VASP address cluster database.</p>
+      </div>
+      <div class="arch-card">
+        <div class="tag">Analytics engine</div>
+        <h4>Graph clustering</h4>
+        <p>Python service (NetworkX / custom graph DB) implementing co-spend heuristics and peel-chain detection, exposed as a traversal API.</p>
+      </div>
+      <div class="arch-card">
+        <div class="tag">Matching</div>
+        <h4>VASP attribution</h4>
+        <p>Vector/graph lookup against a maintained, versioned exchange deposit-address dataset, updated as new attributions are confirmed by casework.</p>
+      </div>
+      <div class="arch-card">
+        <div class="tag">Backend</div>
+        <h4>Case API</h4>
+        <p>REST service handling trace requests, scoring, and structured alert generation; designed to sit behind NCRP/I4C authentication.</p>
+      </div>
+      <div class="arch-card">
+        <div class="tag">Frontend</div>
+        <h4>Investigator console</h4>
+        <p>The interface shown above — single input, visual trace path, confidence score, and one-click export to a case file / LER template.</p>
+      </div>
+      <div class="arch-card">
+        <div class="tag">Security</div>
+        <h4>Access &amp; audit</h4>
+        <p>Role-based access for law-enforcement users, full audit trail on every trace run, and no raw victim PII stored beyond the wallet address itself.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="impact">
+  <div class="wrap">
+    <div class="eyebrow">Why It Matters</div>
+    <h2 class="section-title">Projected impact</h2>
+    <p class="section-desc">Targets the team is designing toward, not measured production results.</p>
+
+    <div class="impact-grid reveal">
+      <div class="impact-card">
+        <div class="big">&gt;90%</div>
+        <div class="lbl4">reduction in time-to-identify a receiving exchange</div>
+        <div class="proj">Target, pilot phase</div>
+      </div>
+      <div class="impact-card">
+        <div class="big">3</div>
+        <div class="lbl4">chains supported at launch (BTC, ETH, TRON)</div>
+        <div class="proj">Scope, v1</div>
+      </div>
+      <div class="impact-card">
+        <div class="big">1-click</div>
+        <div class="lbl4">export of a trace into a freeze / LER request template</div>
+        <div class="proj">Design goal</div>
+      </div>
+      <div class="impact-card">
+        <div class="big">0</div>
+        <div class="lbl4">extra tools an officer needs open during triage</div>
+        <div class="proj">Design goal</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="footer-row">
+      <div class="brand"><svg class="logo-icon"><use href="#logoMark"/></svg>BlockWatch</div>
+      <div class="footer-links">
+        <a href="#demo">Live Checker</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#">GitHub Repo</a>
+        <a href="#">Pitch Deck</a>
+      </div>
+    </div>
+    <div class="footer-fine">Built for Smart India Hackathon 2026 · Problem Statement SIH26183 · Ministry of Home Affairs · Team [YOUR TEAM NAME]<br>*NCRP = National Cybercrime Reporting Portal, I4C = Indian Cybercrime Coordination Centre</div>
+  </div>
+</footer>
+
+<script>
+const samples = {
+  0: {
+    address: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh7fk2",
+    chain: "Bitcoin",
+    flagged: true,
+    hops: [
+      {icon:"👤", name:"Victim Wallet", sub:"reported", type:"origin"},
+      {icon:"🔀", name:"Peel Chain", sub:"3 hops", type:"mid"},
+      {icon:"🌀", name:"Mixer Svc.", sub:"partial obf.", type:"mid"},
+      {icon:"🏦", name:"BitVertex Exch.", sub:"deposit addr.", type:"flagged"},
+    ],
+    score:87, verdict:"HIGH RISK MATCH", vasp:"BitVertex Exchange", jurisdiction:"Offshore (est.)", conf:"87% — cluster confirmed", hopcount:"5 hops · 11 min window",
+    balance:"0.014 BTC", balanceUsd:"≈ $1,240", txCount:"312", received:"18.42 BTC", sent:"18.41 BTC",
+    firstSeen:"11 Feb 2024", lastActive:"2 hours ago", linked:"9 clustered addr.",
+    factors:[{t:"Rapid fund movement",w:true},{t:"Mixer exposure",w:true},{t:"Known scam report tag",w:true},{t:"High tx frequency",w:true}]
+  },
+  1: {
+    address: "0x8f3a1b2c4d5e6f7089aabbccddeeff0011c91d0",
+    chain: "Ethereum",
+    flagged: true,
+    hops: [
+      {icon:"👤", name:"Victim Wallet", sub:"reported", type:"origin"},
+      {icon:"🌉", name:"Cross-chain Bridge", sub:"1 hop", type:"mid"},
+      {icon:"🏦", name:"CoinRelay P2P", sub:"deposit addr.", type:"flagged"},
+    ],
+    score:74, verdict:"MATCH FOUND", vasp:"CoinRelay P2P Exchange", jurisdiction:"Domestic — registered", conf:"74% — cluster likely", hopcount:"3 hops · 4 min window",
+    balance:"0.31 ETH", balanceUsd:"≈ $980", txCount:"87", received:"6.8 ETH", sent:"6.5 ETH",
+    firstSeen:"3 Jun 2024", lastActive:"18 minutes ago", linked:"4 clustered addr.",
+    factors:[{t:"Bridge hop detected",w:true},{t:"Registered VASP endpoint",w:false},{t:"Single large outflow",w:true}]
+  },
+  2: {
+    address: "TXn9k2Lm8pQwErTz3vC7bN4hFq6dY1sJq4Lm",
+    chain: "Tron",
+    flagged: false,
+    hops: [
+      {icon:"👤", name:"Victim Wallet", sub:"reported", type:"origin"},
+      {icon:"◇", name:"Unhosted Wallet", sub:"idle 40+ days", type:"mid"},
+    ],
+    score:12, verdict:"NO EXCHANGE MATCH", vasp:"— none identified —", jurisdiction:"—", conf:"12% — funds not yet moved", hopcount:"1 hop · dormant",
+    balance:"1,240 USDT", balanceUsd:"≈ $1,240", txCount:"6", received:"1,300 USDT", sent:"60 USDT",
+    firstSeen:"22 Jul 2024", lastActive:"41 days ago", linked:"0 clustered addr.",
+    factors:[{t:"Funds still dormant",w:false},{t:"No mixer exposure",w:false},{t:"Low tx frequency",w:false}]
+  },
+  3: {
+    address: "bc1qk9v0y8s6w4u2t1r7q3p5o0n8m6l4k2j0h9m3zx",
+    chain: "Bitcoin",
+    flagged: true,
+    hops: [
+      {icon:"👤", name:"Victim Wallet", sub:"reported", type:"origin"},
+      {icon:"🔀", name:"Peel Chain", sub:"7 hops", type:"mid"},
+      {icon:"🔀", name:"Peel Chain", sub:"4 hops", type:"mid"},
+      {icon:"🏦", name:"NovaCoin Exch.", sub:"deposit addr.", type:"flagged"},
+    ],
+    score:96, verdict:"HIGH RISK MATCH", vasp:"NovaCoin Exchange", jurisdiction:"Offshore (est.)", conf:"96% — cluster confirmed", hopcount:"11 hops · 3 min window",
+    balance:"2.87 BTC", balanceUsd:"≈ $248,900", txCount:"1,406", received:"340.2 BTC", sent:"337.3 BTC",
+    firstSeen:"29 Sep 2022", lastActive:"6 minutes ago", linked:"47 clustered addr.",
+    factors:[{t:"Multi-victim aggregation",w:true},{t:"Extreme tx volume",w:true},{t:"Long peel chain",w:true},{t:"Known laundering pattern",w:true}]
+  },
+  4: {
+    address: "0x2c7d9e1a3b5f8064cdea77bb12f00e3a5a91f88",
+    chain: "Ethereum",
+    flagged: true,
+    hops: [
+      {icon:"👤", name:"Victim Wallet", sub:"reported", type:"origin"},
+      {icon:"🌀", name:"Tumbler Contract", sub:"pooled tx", type:"mid"},
+      {icon:"🌀", name:"Tumbler Contract", sub:"pooled tx", type:"mid"},
+      {icon:"🏦", name:"ZenithSwap Exch.", sub:"deposit addr.", type:"flagged"},
+    ],
+    score:81, verdict:"MATCH FOUND", vasp:"ZenithSwap Exchange", jurisdiction:"Offshore (est.)", conf:"81% — cluster likely", hopcount:"6 hops · 22 min window",
+    balance:"0.02 ETH", balanceUsd:"≈ $63", txCount:"54", received:"14.9 ETH", sent:"14.88 ETH",
+    firstSeen:"15 Jan 2025", lastActive:"1 day ago", linked:"12 clustered addr.",
+    factors:[{t:"Tumbler contract exposure",w:true},{t:"Rapid drain pattern",w:true},{t:"Low residual balance",w:true}]
+  },
+  5: {
+    address: "TResK7mNq2wVxLc8pYh4bJz1dGt6fA9uQ8pXw",
+    chain: "Tron",
+    flagged: false,
+    hops: [
+      {icon:"👤", name:"Victim Wallet", sub:"reported", type:"origin"},
+      {icon:"◇", name:"Unhosted Wallet", sub:"newly created", type:"mid"},
+    ],
+    score:6, verdict:"NO EXCHANGE MATCH", vasp:"— none identified —", jurisdiction:"—", conf:"6% — insufficient activity", hopcount:"0 hops · no outflow",
+    balance:"500 USDT", balanceUsd:"≈ $500", txCount:"1", received:"500 USDT", sent:"0 USDT",
+    firstSeen:"Today", lastActive:"4 minutes ago", linked:"0 clustered addr.",
+    factors:[{t:"Single inbound tx",w:false},{t:"Wallet age < 1 day",w:false},{t:"No outbound activity yet",w:false}]
+  }
+};
+
+function fillSample(i){
+  document.getElementById('walletInput').value = samples[i].address;
+  runTrace(i);
+}
+
+function runTrace(sampleIdx){
+  const btn = document.getElementById('traceBtn');
+  const area = document.getElementById('resultArea');
+  const inputVal = document.getElementById('walletInput').value.trim();
+  if(!inputVal){
+    area.innerHTML = '<div class="empty-state" style="border-color:var(--red);color:var(--red)">ENTER A WALLET ADDRESS, OR SELECT A SAMPLE ABOVE</div>';
+    return;
+  }
+  btn.disabled = true;
+
+  let data;
+  if(sampleIdx !== undefined){
+    data = samples[sampleIdx];
+  } else {
+    const keys = Object.keys(samples);
+    data = samples[keys[Math.floor(Math.random()*keys.length)]];
+  }
+
+  const steps = [
+    "connecting to node cluster…",
+    `pulling on-chain transaction graph (${data.chain})…`,
+    "walking outgoing hops from reported address…",
+    "applying co-spend clustering heuristics…",
+    "checking for mixer / bridge exposure…",
+    "cross-referencing VASP deposit-address database…",
+    "computing risk confidence score…",
+    "compiling investigator report…"
+  ];
+
+  area.innerHTML = `
+    <div class="scan-console">
+      <div class="radar"><span class="ring"></span><span class="ping"></span></div>
+      <div class="log-lines" id="logLines"></div>
+    </div>
+  `;
+  const logEl = document.getElementById('logLines');
+  let i = 0;
+
+  function addLine(){
+    // mark previous line as done
+    const prev = logEl.querySelector('.log-line.typing');
+    if(prev){
+      prev.classList.remove('typing');
+      prev.classList.add('done');
+      prev.querySelector('.type-cursor')?.remove();
+    }
+    if(i >= steps.length){
+      setTimeout(renderResult, 500);
+      return;
+    }
+    const line = document.createElement('div');
+    line.className = 'log-line typing';
+    line.innerHTML = `<span class="tag">›</span><span>${steps[i]}</span><span class="type-cursor"></span>`;
+    logEl.appendChild(line);
+    i++;
+    setTimeout(addLine, 720);
+  }
+  addLine();
+
+  function renderResult(){
+    btn.disabled = false;
+    const nodesHtml = data.hops.map((h, idx) => {
+      const boxClass = h.type === 'origin' ? 'origin' : (h.type === 'flagged' ? 'flagged' : '');
+      const connector = idx < data.hops.length - 1 ? '<div class="connector"></div>' : '';
+      return `<div class="node"><div class="box ${boxClass}"><div class="icon">${h.icon}</div><div class="name">${h.name}</div><div class="sub">${h.sub}</div></div></div>${connector}`;
+    }).join('');
+
+    const factorsHtml = data.factors.map(f => `<span class="factor-tag ${f.w ? 'warn':'ok'}">${f.w ? '⚠ ':'✓ '}${f.t}</span>`).join('');
+
+    area.innerHTML = `
+      <div class="result-card">
+        <div class="result-top">
+          <div class="stamp ${data.flagged ? 'match':'clear'}">${data.verdict}</div>
+          <div class="risk-score">
+            <div class="num ${data.flagged ? 'high':'low'}">${data.score}</div>
+            <div class="lbl3">Risk Score / 100</div>
+          </div>
+        </div>
+        <div class="wallet-stats">
+          <div class="stat"><div class="k3">Balance</div><div class="v3">${data.balance}</div></div>
+          <div class="stat"><div class="k3">Value (USD)</div><div class="v3">${data.balanceUsd}</div></div>
+          <div class="stat"><div class="k3">Transactions</div><div class="v3">${data.txCount}</div></div>
+          <div class="stat"><div class="k3">Total received</div><div class="v3 up">${data.received}</div></div>
+          <div class="stat"><div class="k3">Total sent</div><div class="v3 down">${data.sent}</div></div>
+          <div class="stat"><div class="k3">Linked addresses</div><div class="v3">${data.linked}</div></div>
+        </div>
+        <div class="trace-graph">
+          <div class="trace-path">${nodesHtml}</div>
+        </div>
+        <div class="risk-factors">
+          <div class="k2">Risk factors</div>
+          <div class="factor-tags">${factorsHtml}</div>
+        </div>
+        <div class="result-details">
+          <div class="detail-item"><div class="k2">Chain</div><div class="v2">${data.chain}</div></div>
+          <div class="detail-item"><div class="k2">Identified VASP</div><div class="v2">${data.vasp}</div></div>
+          <div class="detail-item"><div class="k2">Jurisdiction</div><div class="v2">${data.jurisdiction}</div></div>
+          <div class="detail-item"><div class="k2">Confidence</div><div class="v2">${data.conf}</div></div>
+          <div class="detail-item"><div class="k2">Trace path</div><div class="v2 mono">${data.hopcount}</div></div>
+          <div class="detail-item"><div class="k2">First seen</div><div class="v2">${data.firstSeen}</div></div>
+          <div class="detail-item"><div class="k2">Last active</div><div class="v2">${data.lastActive}</div></div>
+          <div class="detail-item"><div class="k2">Address queried</div><div class="v2 mono">${data.address.slice(0,10)}…${data.address.slice(-4)}</div></div>
+        </div>
+        <div class="action-bar">
+          <span class="note">Illustrative result — pending live indexer integration</span>
+          <a href="#" class="btn btn-ghost" style="padding:9px 16px;font-size:12px;" onclick="return false;">Export to LER template →</a>
+        </div>
+      </div>
+    `;
+  }
+}
+
+/* ---------- live security ticker ---------- */
+(function initTicker(){
+  const items = [
+    {t:'flag', a:'bc1q…7fk2', s:'flagged — BitVertex'},
+    {t:'clear', a:'0x91c…4a2d', s:'cleared'},
+    {t:'watch', a:'TXk3…m8pQ', s:'under review'},
+    {t:'flag', a:'0x2c7d…a91f', s:'flagged — ZenithSwap'},
+    {t:'clear', a:'bc1q…9x3f', s:'cleared'},
+    {t:'flag', a:'bc1q…m3zx', s:'flagged — NovaCoin'},
+    {t:'watch', a:'TResK…8pXw', s:'monitoring'},
+    {t:'clear', a:'0x77b…c210', s:'cleared'},
+    {t:'flag', a:'0x8f3a…c91d', s:'flagged — CoinRelay P2P'},
+    {t:'watch', a:'bc1q…k9v0', s:'under review'},
+  ];
+  const track = document.getElementById('tickerTrack');
+  if(!track) return;
+  const html = items.map(it => `<div class="ticker-item ${it.t}"><span class="tdot"></span><span class="addr">${it.a}</span><span>${it.s}</span></div>`).join('');
+  track.innerHTML = html + html; // duplicate for seamless loop
+})();
+
+/* ---------- scroll reveal ---------- */
+(function initReveal(){
+  const els = document.querySelectorAll('.reveal');
+  if(!('IntersectionObserver' in window)){ els.forEach(el => el.classList.add('in-view')); return; }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting){
+        entry.target.classList.add('in-view');
+        io.unobserve(entry.target);
+      }
+    });
+  }, {threshold:0.15});
+  els.forEach(el => io.observe(el));
+})();
+
+/* ---------- ambient network background ---------- */
+(function initNetwork(){
+  const canvas = document.getElementById('bgCanvas');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let W, H, particles = [], glyphs = [], blocks = [];
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const GLYPH_SYMBOLS = ['₿','Ξ','◈','0x4f','0xa2','9f3c','7e1b','bc1q','0x91','◇','§'];
+
+  function resize(){
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  function initParticles(){
+    const count = Math.min(70, Math.max(24, Math.floor((W * H) / 24000)));
+    particles = Array.from({length:count}, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.22,
+      vy: (Math.random() - 0.5) * 0.22
+    }));
+  }
+  function initGlyphs(){
+    const count = Math.min(26, Math.max(10, Math.floor((W * H) / 65000)));
+    glyphs = Array.from({length:count}, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      vy: 0.12 + Math.random() * 0.22,
+      size: 12 + Math.random() * 14,
+      opacity: 0.035 + Math.random() * 0.06,
+      wobbleAmp: 6 + Math.random() * 14,
+      wobbleSpeed: 0.15 + Math.random() * 0.3,
+      seed: Math.random() * 1000,
+      symbol: GLYPH_SYMBOLS[Math.floor(Math.random() * GLYPH_SYMBOLS.length)],
+      amber: Math.random() < 0.18
+    }));
+  }
+  function initBlocks(){
+    // small drifting blockchain-block chains (3 linked squares)
+    const count = Math.max(2, Math.floor(W / 700));
+    blocks = Array.from({length:count}, () => {
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      return {
+        x: Math.random() * W,
+        y: Math.random() * H,
+        vx: dir * (0.06 + Math.random() * 0.08),
+        vy: (0.03 + Math.random() * 0.05),
+        size: 10 + Math.random() * 6,
+        opacity: 0.05 + Math.random() * 0.05,
+        rot: Math.random() * Math.PI
+      };
+    });
+  }
+  resize();
+  initParticles();
+  initGlyphs();
+  initBlocks();
+  window.addEventListener('resize', () => { resize(); initParticles(); initGlyphs(); initBlocks(); });
+
+  let t = 0;
+
+  function drawFrame(){
+    ctx.clearRect(0, 0, W, H);
+
+    /* node network */
+    for(const p of particles){
+      p.x += p.vx; p.y += p.vy;
+      if(p.x < 0 || p.x > W) p.vx *= -1;
+      if(p.y < 0 || p.y > H) p.vy *= -1;
+    }
+    for(let i = 0; i < particles.length; i++){
+      for(let j = i + 1; j < particles.length; j++){
+        const a = particles[i], b = particles[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        if(dist < 130){
+          ctx.strokeStyle = `rgba(79,209,197,${0.10 * (1 - dist/130)})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.fillStyle = 'rgba(79,209,197,0.5)';
+    for(const p of particles){
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    /* drifting linked blockchain-block chains */
+    for(const b of blocks){
+      b.x += b.vx; b.y -= b.vy;
+      if(b.x < -60) b.x = W + 60;
+      if(b.x > W + 60) b.x = -60;
+      if(b.y < -60){ b.y = H + 60; b.x = Math.random() * W; }
+      ctx.strokeStyle = `rgba(240,163,57,${b.opacity})`;
+      ctx.lineWidth = 1;
+      const s = b.size;
+      for(let k = 0; k < 3; k++){
+        const bx = b.x + k * s * 1.6;
+        ctx.strokeRect(bx - s/2, b.y - s/2, s, s);
+        if(k < 2){
+          ctx.beginPath();
+          ctx.moveTo(bx + s/2, b.y);
+          ctx.lineTo(bx + s * 1.6 - s/2, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    /* floating crypto glyphs */
+    t += 1;
+    for(const g of glyphs){
+      g.y -= g.vy;
+      if(g.y < -30){ g.y = H + 30; g.x = Math.random() * W; }
+      const wobble = Math.sin(t * 0.01 * g.wobbleSpeed + g.seed) * g.wobbleAmp;
+      ctx.font = `${g.size}px 'IBM Plex Mono', monospace`;
+      ctx.fillStyle = g.amber ? `rgba(240,163,57,${g.opacity})` : `rgba(79,209,197,${g.opacity})`;
+      ctx.fillText(g.symbol, g.x + wobble, g.y);
+    }
+  }
+
+  if(reduceMotion){
+    drawFrame();
+    return;
+  }
+
+  function loop(){
+    drawFrame();
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+</script>
+
+</body>
+</html>
